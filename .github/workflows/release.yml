@@ -1,0 +1,44 @@
+name: Publish Windows release
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-windows
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the release commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Build the standalone x64 executable
+        shell: pwsh
+        run: |
+          ./build.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $hash = (Get-FileHash ./build/N0X_loader.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  N0X_loader.exe" | Set-Content ./build/SHA256SUMS.txt -Encoding ascii
+
+      - name: Publish the executable and checksum
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content VERSION -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
+          gh release create "v$version" ./build/N0X_loader.exe ./build/SHA256SUMS.txt --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --latest --title "N0X_loader v$version · Windows x64" --notes-file docs/release.md

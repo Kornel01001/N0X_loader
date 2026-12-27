@@ -1,0 +1,15 @@
+/.sdk/
+/build/
+/check/
+/out/
+/.vs/
+*.obj
+*.res
+*.pdb
+*.ilk
+*.exe
+*.bmp
+probe.txt
+imgui.ini
+Thumbs.db
+Desktop.ini
